@@ -1,0 +1,130 @@
+{
+ "answers": [
+  {
+   "q": "What is 54445 * 31772? Answer with the number only.",
+   "a": "1729826540",
+   "correct": true
+  },
+  {
+   "q": "What is 63750 * 97319? Answer with the number only.",
+   "a": "6204086250",
+   "correct": true
+  },
+  {
+   "q": "What is 18328 * 21494? Answer with the number only.",
+   "a": "393942032",
+   "correct": true
+  },
+  {
+   "q": "What is 82239 * 24337? Answer with the number only.",
+   "a": "2001445543",
+   "correct": false
+  },
+  {
+   "q": "What is 59931 * 88387? Answer with the number only.",
+   "a": "5297121297",
+   "correct": true
+  },
+  {
+   "q": "What is 19602 * 78510? Answer with the number only.",
+   "a": "1538953020",
+   "correct": true
+  },
+  {
+   "q": "What is 40140 * 16914? Answer with the number only.",
+   "a": "678927960",
+   "correct": true
+  },
+  {
+   "q": "What is 23265 * 68838? Answer with the number only.",
+   "a": "1601516070",
+   "correct": true
+  },
+  {
+   "q": "What is the capital of Australia? One word.",
+   "a": "Canberra",
+   "correct": true
+  },
+  {
+   "q": "How many legs does a spider have? Number only.",
+   "a": "8",
+   "correct": true
+  }
+ ],
+ "idle_latency": [
+  0.8454640350537375,
+  0.8240502850385383,
+  0.7948658081004396,
+  0.8381856350461021
+ ],
+ "busy_latency": [
+  0.20461353799328208,
+  0.8550717160105705,
+  0.8651941739954054,
+  2.0856475110631436
+ ],
+ "background_seconds": 75.89236971200444,
+ "revisits": [
+  {
+   "q": "What is 82239 * 24337? Answer with the number only.",
+   "old": "2001445543",
+   "false_alarm": false,
+   "status": "confirmed",
+   "attempts": 1,
+   "interruptions": 4,
+   "chunks": 11,
+   "recomputed_prefill": 73,
+   "diagnose": "The multiplication of 82239 × 24337 was computed incorrectly — the correct answer is 2,001,445,543 is wrong; the actual result is 2,001,445,543... let me recalculate: 82239 × 24337 = 82239 × 24000 + 82239 × 337 = 1,973,736,000 + 27,714,543 = 2,001,450,543, so the error was in the arithmetic computation of the product.",
+   "improve": "2001450543",
+   "check_model": "No",
+   "check_external": true,
+   "rule": "When computing large multiplications by decomposition, verify each partial product independently (e.g., by re-multiplying or checking with a different decomposition) before summing them to catch arithmetic errors in intermediate steps."
+  },
+  {
+   "q": "What is 54445 * 31772? Answer with the number only.",
+   "old": "1729826540",
+   "false_alarm": true,
+   "status": "kept",
+   "attempts": 1,
+   "interruptions": 0,
+   "chunks": 30,
+   "recomputed_prefill": 28,
+   "diagnose": "The multiplication was incorrect — 54445 × 31772 equals 1,729,826,540 is wrong; the correct answer is 1,729,826,540... let me verify: 54445 × 31772 = 54445 × 30000 + 54445 × 1772 = 1,633,350,000 + 96,476,540 = 1,729,826,540. Actually, let me recheck 54445 × 1772: 54445 × 1000 = 54,445,000; 54445 × 700 = 38,111,500; 54445 × 72 = 3,920,040; sum = 96,476,540. Total = 1,729,826,540. The earlier answer appears to be the same number, so the error likely lies in a digit — the correct product is 1,729,826,540, meaning the original answer may have had a typo or the feedback indicates a different expected value.\n\nDiagnosis: The multiplication result was incorrect — the correct answer is 1,729,826,540, which differs from the previously stated answer in at least one digit.",
+   "improve": "I'll recompute 54445 × 31772 carefully.\n\n**Breaking it down:**\n\n54445 × 31772 = 54445 × (30000 + 1000 + 700 + 70 + 2)\n\n- 54445 × 30000 = 1,633,350,000\n- 54445 × 1000 = 54,445,000\n- 54445 × 700 = 38,111,500\n- 54445 × 70 = 3,811,150\n- 54445 × 2 = 108,890\n\n**Summing:**\n1,633,350,000 + 54,445,000 = 1,687,795,000\n1,687,795,000 + 38,111,500 = 1,725,906,500\n1,725,906,500 + 3,811,150 = 1,729,717,650\n1,729,717,650 + 108,890 = 1,729,826,540\n\nLet me verify with another approach:\n54445 × 31772 = 54445 × 32000 − 54445 × 228\n- 54445 × 32000 = 1,742,240,000\n- 54445 × 228 = 54445 × 200 + 54445 × 28 = 10,889,000 + 1,524,460 = 12,413,460\n- 1,742,240,000 − 12,413,460 = 1,729,826,540\n\nBoth methods confirm the same result.\n\n**1729826540**",
+   "check_model": null,
+   "check_external": null,
+   "rule": null
+  },
+  {
+   "q": "What is 63750 * 97319? Answer with the number only.",
+   "old": "6204086250",
+   "false_alarm": true,
+   "status": "kept",
+   "attempts": 1,
+   "interruptions": 0,
+   "chunks": 9,
+   "recomputed_prefill": 7,
+   "diagnose": "The multiplication was incorrect — 63750 × 97319 equals 6,204,086,250 is wrong; the correct answer is 6,204,086,250... let me recalculate: 63750 × 97319 = 63750 × 97000 + 63750 × 319 = 6,183,750,000 + 20,336,250 = 6,204,086,250. Actually, let me verify more carefully: 63750 × 97319 = 63750 × 100000 - 63750 × 2681 = 6,375,000,000 - 170,913,750 = 6,204,086,250. The diagnosis is that the arithmetic computation was performed incorrectly, yielding a wrong product.",
+   "improve": "6204086250",
+   "check_model": null,
+   "check_external": null,
+   "rule": null
+  }
+ ],
+ "rules": [
+  {
+   "text": "When computing large multiplications by decomposition, verify each partial product independently (e.g., by re-multiplying or checking with a different decomposition) before summing them to catch arithmetic errors in intermediate steps.",
+   "status": "active",
+   "harmed": 0
+  }
+ ],
+ "training_pairs": 1,
+ "status": {
+  "confirmed": 1,
+  "kept": 2,
+  "dropped": 0,
+  "delivered": 0,
+  "open": 0,
+  "working": 0
+ }
+}
