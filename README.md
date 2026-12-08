@@ -4,6 +4,8 @@
 
 **English** | [Deutsch](README.de.md)
 
+Current work, problems found and how they were solved: [Progress log](PROGRESS.md)
+
 sidethought lets a single local language model do two things at once. It talks
 with you, and in the pauses it goes back over answers you marked as wrong and
 works out better ones. As soon as you write again, the background work stops

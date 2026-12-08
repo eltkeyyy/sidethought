@@ -1,0 +1,24 @@
+# Progress log
+
+**English** · [Deutsch](PROGRESS.de.md) · [Back to README](README.md)
+
+What is being worked on, which problems came up and how they were solved. Entries are dated and backed by measurements where possible. Status labels: *solved*, *in progress*, *open*.
+
+Last updated: 8 December 2026
+
+## Currently in progress
+
+| Topic | State |
+| --- | --- |
+| Larger evaluation with more tasks and more errors than the first run (1 error in 10 tasks) | planned |
+| Experience from [Anima](https://github.com/eltkeyyy/anima), which uses an extended version of the same design | first live test there done; findings listed below |
+
+## Problems and solutions
+
+| Date | Problem | Solution | Result | Status |
+| --- | --- | --- | --- | --- |
+| 6 Dec 2026 | In a first run the model agreed with false feedback on correct answers. This produced two training pairs with identical rejected and chosen answers | Rule "kept": if the earlier answer passes the checker, the revisit ends without change; an external checker overrides the model's own verdict | second run: 2 of 2 false feedbacks kept, answer unchanged | solved |
+| 6 Dec 2026 | Background work slowed the user's answers when both slots simply ran in parallel | Preemption: background output in small chunks, cancelled on the first key press, resumed later from the prompt cache | simulated: 76 ms with preemption against 137 ms in parallel (72 ms without background work); real run: 4 interruptions, 73 tokens recomputed in total | solved |
+| 6 Dec 2026 | One user request waited 2.09 s: a prompt prefill already running on the server is not cancelled, only generation between tokens | Cause documented | other requests 0.20 to 0.87 s | open |
+| 6 Dec 2026 | The terminal chat can only pause background work after Enter | Graphical front ends call `user_typing()` on the first key press | | open for the terminal chat |
+| 6 Dec 2026 (found in Anima) | Several kinds of feedback on the same answer (thumbs down plus a comment) created several follow-ups, and the model replied to itself | In Anima: at most one follow-up per answer, no follow-up if the matter has already been settled in the conversation | no repetition in follow-up tests | solved in Anima; transfer to sidethought planned |

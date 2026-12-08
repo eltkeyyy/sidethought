@@ -4,6 +4,8 @@
 
 [English](README.md) | **Deutsch**
 
+Woran gerade gearbeitet wird, gefundene Probleme und ihre Lösungen: [Arbeitsstand](PROGRESS.de.md)
+
 Mit sidethought erledigt ein einziges lokales Sprachmodell zwei Dinge gleichzeitig.
 Es unterhält sich mit dir, und in den Pausen geht es Antworten noch einmal durch,
 die du als falsch markiert hast, und erarbeitet bessere. Sobald du wieder
