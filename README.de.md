@@ -54,6 +54,36 @@ der Server stoppt diesen Platz. Der bisherige Text bleibt erhalten. Später
 werden Aufgabe und bisheriger Text erneut geschickt. Weil der Platz diesen
 Anfang noch im Zwischenspeicher hat, wird nur der Rest neu berechnet.
 
+## Fester Arbeitsspeicher
+
+Jeder Tisch hat einen eigenen Platz fester Größe. llama-server belegt den
+Speicher aller Plätze einmal beim Start, der Wechsel zwischen Gespräch und
+Hintergrund fordert deshalb nichts Neues an. Zur Laufzeit wachsen kann nur der
+Zwischenspeicher des Servers im Arbeitsspeicher (`--cache-ram`,
+`--cache-idle-slots`): Er kopiert Platzstände beim Ablegen in neu angeforderten
+Speicher. Auf manchen Systemen verdichtet oder verschiebt der Kernel dabei
+Speicher, den auch die Grafikkarte nutzt, und der Treiber hält die Grafikkarte
+für Sekunden an.
+
+`MemoryPlan` macht das einstellbar:
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| `fixed` | an | einmal beim Start belegen, Zwischenspeicher aus, zur Laufzeit keine neuen Anforderungen |
+| `slots` | 2 | Anzahl der Plätze (sidethought nutzt 0 und 1, mindestens 2) |
+| `ctx_per_slot` | 8192 | Größe jedes Platzes in Wortteilen |
+| `host_cache_mib` | 0 | Zwischenspeicher im Arbeitsspeicher, nur wenn `fixed` aus ist |
+
+`python3 chat.py --server-args` gibt die passenden llama-server-Schalter aus.
+Beim Start vergleicht `chat.py` den laufenden Server mit dem Plan und warnt bei
+Abweichungen.
+
+Gemessen auf dem Testsystem unten, gleiche Aufgabe, je ein Lauf: mit festem
+Speicher 0 Verdichtungs-Stopps des Kernels, nichts ausgelagert, Hintergrundarbeit
+100 s; mit dem Standard-Zwischenspeicher von llama-server (8 GiB) 9
+Verdichtungs-Stopps, 6,1 GiB ausgelagert, Hintergrundarbeit 143 s. Die
+Ergebnisse waren in beiden Läufen gleich.
+
 ## Schutz gegen Selbstverschlechterung
 
 1. Nachbessern wird nur durch ausdrückliche Rückmeldung ausgelöst, nie durch Selbstbewertung.

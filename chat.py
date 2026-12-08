@@ -22,7 +22,7 @@ import argparse
 import asyncio
 import sys
 
-from sidethought import LlamaServerBackend, SideThought
+from sidethought import LlamaServerBackend, MemoryPlan, SideThought
 
 
 def show_followups(st):
@@ -40,8 +40,21 @@ async def main():
     ap.add_argument("--state", default=None, help="JSON file to keep revisits and rules between runs")
     ap.add_argument("--idle", type=float, default=3.0, help="seconds of silence before the background table starts")
     ap.add_argument("--no-thinking", action="store_true", help="pass enable_thinking=false to the template")
+    ap.add_argument("--slots", type=int, default=2, help="number of server slots (fixed memory plan)")
+    ap.add_argument("--ctx-per-slot", type=int, default=8192, help="size of each slot in tokens")
+    ap.add_argument("--fixed-memory", choices=("on", "off"), default="on",
+                    help="on: reserve slot memory once at start-up, no host cache while running")
+    ap.add_argument("--host-cache-mib", type=int, default=0, help="host RAM cache when --fixed-memory off")
+    ap.add_argument("--server-args", action="store_true", help="print llama-server options for this plan and exit")
     a = ap.parse_args()
+    plan = MemoryPlan(fixed=a.fixed_memory == "on", slots=a.slots, ctx_per_slot=a.ctx_per_slot,
+                      host_cache_mib=a.host_cache_mib)
+    if a.server_args:
+        print(" ".join(plan.server_args()))
+        return
     be = LlamaServerBackend(a.url, template_kwargs={"enable_thinking": False} if a.no_thinking else None)
+    for w in be.check_plan(plan):
+        print(f"[memory plan] {w}")
     st = SideThought(be, idle_seconds=a.idle)
     if a.state:
         try:

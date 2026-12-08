@@ -182,6 +182,19 @@ def test_false_alarm_keeps_correct_answer():
     run(go())
 
 
+def test_overlapping_user_messages_keep_background_paused():
+    async def go():
+        st = SideThought(SimBackend(responder(), token_s=0.005), idle_seconds=0.0)
+        a = asyncio.create_task(st.user_message("What is the capital of France?"))
+        await asyncio.sleep(0.01)
+        b = asyncio.create_task(st.user_message("Tell me something else"))
+        await a
+        assert st.user_busy.is_set()      # second request still running
+        await b
+        assert not st.user_busy.is_set()
+    run(go())
+
+
 # ------------------------------------------------------------ measurement
 
 async def measure(mode, n=12, token_s=0.01):

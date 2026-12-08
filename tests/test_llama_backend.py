@@ -10,7 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from sidethought import LlamaServerBackend  # noqa: E402
+from sidethought import LlamaServerBackend, MemoryPlan  # noqa: E402
 
 WORDS = [f"w{i} " for i in range(40)]
 
@@ -20,6 +20,15 @@ class Fake(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def do_GET(self):
+        data = {"/props": {"total_slots": 2}, "/slots": [{"id": 0, "n_ctx": 8192}, {"id": 1, "n_ctx": 8192}]}
+        body = json.dumps(data.get(self.path, {})).encode()
+        self.send_response(200 if self.path in data else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -88,4 +97,24 @@ def test_generate_resume_and_cancel():
     e = Fake.log[-1]
     assert e["prompt"].startswith("<system>sys<user>hello")
     assert e["closed"] and e["sent"] < 40   # server noticed the closed stream and stopped
+    srv.shutdown()
+
+
+def test_memory_plan_args_and_check():
+    p = MemoryPlan()
+    a = p.server_args()
+    assert a[a.index("--parallel") + 1] == "2" and a[a.index("--cache-ram") + 1] == "0"
+    assert "--no-cache-idle-slots" in a
+    loose = MemoryPlan(fixed=False, host_cache_mib=1024, slots=3, ctx_per_slot=4096).server_args()
+    assert loose[loose.index("--ctx-size") + 1] == "12288" and "--no-cache-idle-slots" not in loose
+    try:
+        MemoryPlan(slots=1)
+        raise AssertionError("one slot must be refused")
+    except ValueError:
+        pass
+    srv = serve()
+    be = LlamaServerBackend(f"http://127.0.0.1:{srv.server_port}")
+    assert be.check_plan(MemoryPlan(ctx_per_slot=8192)) == []
+    w = be.check_plan(MemoryPlan(slots=3, ctx_per_slot=16384))
+    assert len(w) == 2
     srv.shutdown()

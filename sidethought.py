@@ -94,6 +94,47 @@ class SimBackend:
             self.busy.discard(slot)
 
 
+@dataclass
+class MemoryPlan:
+    """Fixed working memory for the two tables.
+
+    llama-server reserves the KV memory of all slots once at start-up. Trouble
+    starts when memory is requested while running: with a host prompt cache
+    (--cache-ram) the server copies slot states into newly allocated RAM when
+    slots are parked or reassigned. On some systems (seen with AMD GPUs under
+    Linux) such allocations make the kernel compact or swap memory the GPU also
+    uses, and the driver pauses the GPU for seconds.
+
+    With fixed=True nothing is allocated after start-up: every table keeps its
+    own slot of fixed size, switching between tables only changes which slot is
+    computed, and the host cache is off. All values are adjustable.
+    """
+    fixed: bool = True          # on/off: reserve once at start-up, never allocate while running
+    slots: int = 2              # number of slots (sidethought uses slot 0 and slot 1)
+    ctx_per_slot: int = 8192    # size of each slot in tokens
+    host_cache_mib: int = 0     # RAM for parked slot states when fixed=False (0 = off)
+
+    def __post_init__(self):
+        if self.slots < 2:
+            raise ValueError("sidethought needs at least 2 slots")
+        if self.ctx_per_slot < 512:
+            raise ValueError("ctx_per_slot below 512 tokens is too small")
+
+    def server_args(self) -> list[str]:
+        """Command line options for llama-server that realise this plan."""
+        args = ["--parallel", str(self.slots), "--kv-unified",
+                "--ctx-size", str(self.slots * self.ctx_per_slot)]
+        if self.fixed:
+            args += ["--cache-ram", "0", "--no-cache-idle-slots"]
+        else:
+            args += ["--cache-ram", str(self.host_cache_mib)]
+        return args
+
+    def kv_mib(self, bytes_per_token: float) -> float:
+        """Memory reserved for all slots, given the model's KV bytes per token."""
+        return self.slots * self.ctx_per_slot * bytes_per_token / 2**20
+
+
 class LlamaServerBackend:
     """llama-server from llama.cpp, started with --parallel 2 (two slots).
 
@@ -108,6 +149,31 @@ class LlamaServerBackend:
         self.url, self.temperature, self.timeout = url.rstrip("/"), temperature, timeout
         self.template_kwargs = template_kwargs  # e.g. {"enable_thinking": False}
         self._tpl: dict[tuple, str] = {}
+
+    def _get(self, path):
+        with urllib.request.urlopen(self.url + path, timeout=30) as r:
+            return json.loads(r.read())
+
+    def check_plan(self, plan: MemoryPlan) -> list[str]:
+        """Compare a running server with the plan. Returns warnings (empty = fine)."""
+        warn = []
+        try:
+            props = self._get("/props")
+        except Exception as e:  # noqa: BLE001
+            return [f"could not read /props: {e}"]
+        total = props.get("total_slots")
+        if total is not None and total < 2:
+            warn.append(f"server has {total} slot(s), sidethought needs 2 (start with --parallel 2)")
+        elif total is not None and total != plan.slots:
+            warn.append(f"server has {total} slots, plan says {plan.slots}")
+        try:
+            slots = self._get("/slots")
+            sizes = sorted({sl.get("n_ctx") for sl in slots if sl.get("n_ctx")})
+            if sizes and min(sizes) < plan.ctx_per_slot:
+                warn.append(f"slot size {min(sizes)} tokens is smaller than plan ({plan.ctx_per_slot})")
+        except Exception:  # noqa: BLE001  /slots can be disabled with --no-slots
+            pass
+        return warn
 
     def _post(self, path, payload):
         req = urllib.request.Request(self.url + path, json.dumps(payload).encode(),
@@ -227,6 +293,7 @@ class SideThought:
         self.followups: list[Revisit] = []  # improved answers waiting to be shown
         self.last_user_activity = 0.0
         self.user_busy = asyncio.Event()
+        self._user_active = 0
         self._stop = False
         self._rule_tests: list[Rule] = []
         self.log: list[str] = []
@@ -243,14 +310,19 @@ class SideThought:
 
     async def user_message(self, q: str) -> dict:
         self.user_typing()
-        t0 = time.monotonic()
-        res = await self.b.generate(USER_SLOT, self._system(), q, self.answer_tokens)
-        ex = {"id": len(self.history), "q": q, "a": res.text.strip(), "rating": 0,
-              "latency": time.monotonic() - t0, "first_s": res.first_s}
-        self.history.append(ex)
-        self.last_user_activity = time.monotonic()
-        self.user_busy.clear()
-        return ex
+        self._user_active += 1
+        try:
+            t0 = time.monotonic()
+            res = await self.b.generate(USER_SLOT, self._system(), q, self.answer_tokens)
+            ex = {"id": len(self.history), "q": q, "a": res.text.strip(), "rating": 0,
+                  "latency": time.monotonic() - t0, "first_s": res.first_s}
+            self.history.append(ex)
+            return ex
+        finally:
+            self.last_user_activity = time.monotonic()
+            self._user_active -= 1
+            if self._user_active == 0:  # overlapping user requests keep the background paused
+                self.user_busy.clear()
 
     def pending_followups(self) -> list[Revisit]:
         out, self.followups = self.followups, []

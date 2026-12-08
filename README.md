@@ -63,6 +63,45 @@ kept. Later the same prompt plus the partial text is sent again; because the
 slot still holds this prefix in its prompt cache, only the remaining tokens are
 computed.
 
+## Fixed working memory
+
+Each table has its own slot of fixed size. llama-server reserves the KV memory
+of all slots once at start-up, so switching between the conversation and the
+background table does not allocate anything. What can still allocate while
+running is the server's host prompt cache (`--cache-ram`, `--cache-idle-slots`):
+it copies slot states into newly requested RAM when slots are parked. On some
+systems such allocations make the kernel compact or swap memory that the GPU
+also uses, and the GPU driver pauses for seconds.
+
+`MemoryPlan` makes this adjustable:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `fixed` | on | reserve once at start-up, host cache off, nothing allocated while running |
+| `slots` | 2 | number of slots (sidethought uses 0 and 1, at least 2) |
+| `ctx_per_slot` | 8192 | size of each slot in tokens |
+| `host_cache_mib` | 0 | host RAM cache for parked slot states, used when `fixed` is off |
+
+```bash
+python3 chat.py --server-args                       # prints the llama-server options
+# --parallel 2 --kv-unified --ctx-size 16384 --cache-ram 0 --no-cache-idle-slots
+python3 chat.py --server-args --fixed-memory off --host-cache-mib 4096 --slots 3 --ctx-per-slot 4096
+```
+
+At start-up `chat.py` compares the running server with the plan (`/props`,
+`/slots`) and prints a warning if they differ.
+
+Measured on the test system below, same task, one run each:
+
+| | fixed memory (default) | host cache 8 GiB (llama-server default) |
+|---|---|---|
+| Kernel compaction stalls | 0 | 9 |
+| Swapped out | 0 | 6.1 GiB |
+| Background time for 4 revisits | 100 s | 143 s |
+| Time to first token, background working | 0.72 to 1.38 s | 0.81 to 1.41 s |
+
+Both runs produced the same results (2 wrong answers fixed, 2 false alarms kept).
+
 ## Safeguards against self-degradation
 
 Models that grade and train on their own output without an outside signal tend
@@ -86,7 +125,7 @@ not part of this project.
 
 ```bash
 # 1. llama-server with two slots (any chat model)
-llama-server -m model.gguf --parallel 2 --kv-unified -c 16384 --port 8080
+llama-server -m model.gguf --port 8080 $(python3 chat.py --server-args)
 
 # 2. chat in the terminal
 python3 chat.py --url http://127.0.0.1:8080 --state sidethought.json
@@ -158,11 +197,13 @@ the second slot simply runs in parallel, 76 ms with preemption.
 python3 -m pytest -q tests/
 ```
 
-Eight tests: no revisit from positive feedback, full cycle with confirmation
+Ten tests: no revisit from positive feedback, full cycle with confirmation
 gate, a bad rule rejected by the regression set, rules stay on probation without
 a checker, lossless interruption, save and load, false feedback keeps the
-correct answer, and the llama-server backend against a fake server (template
-call, slot pinning, resume, stream closed on cancel).
+correct answer, overlapping user messages keep the background paused, the
+llama-server backend against a fake server (template call, slot pinning, resume,
+stream closed on cancel), and the memory plan (server options, check against a
+running server).
 
 ## Limits
 
